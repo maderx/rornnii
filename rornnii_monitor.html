@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>rornnii 로르니 — 외부 채널 모니터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f4;
+    --bg3: #efefed;
+    --border: rgba(0,0,0,0.1);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #555552;
+    --text3: #888885;
+    --info: #1a56cc;
+    --info-bg: #dce9ff;
+    --success: #1a7a3c;
+    --success-bg: #d4f5d4;
+    --warning: #8a6200;
+    --warning-bg: #fff3cd;
+    --danger: #a32d2d;
+    --danger-bg: #fce8e8;
+    --radius: 8px;
+    --radius-lg: 12px;
+    --font: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: var(--bg3);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+  .container { max-width: 900px; margin: 0 auto; }
+
+  /* header */
+  .hd { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .lbl { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); margin-bottom: 3px; }
+  .title { font-size: 20px; font-weight: 600; color: var(--text); margin-bottom: 2px; }
+  .subtitle { font-size: 12px; color: var(--text2); }
+  .live-row { display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #1a7a3c; flex-shrink: 0; }
+  .dot.on { animation: blink 2s infinite; }
+  .dot.off { background: var(--text3); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .live-txt { font-size: 12px; color: var(--success); font-weight: 500; }
+  .live-txt.off { color: var(--text3); }
+  .hd-right { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    font-size: 12px; padding: 7px 14px; border-radius: var(--radius);
+    border: 1px solid var(--border2); background: var(--bg); color: var(--text2);
+    cursor: pointer; display: flex; align-items: center; gap: 5px; font-family: var(--font);
+    transition: background .15s;
+  }
+  .btn:hover { background: var(--bg2); }
+  .btn.primary { background: var(--info-bg); color: var(--info); border-color: transparent; }
+  .btn.primary:hover { opacity: .85; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn i { font-size: 14px; }
+
+  /* progress */
+  .prog { height: 3px; border-radius: 99px; background: var(--border); overflow: hidden; margin-bottom: 20px; }
+  .prog-fill { height: 100%; width: 0; background: var(--danger); border-radius: 99px; transition: width .2s; }
+
+  /* metrics */
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .mc { background: var(--bg); border-radius: var(--radius); padding: 14px 16px; border: 1px solid var(--border); }
+  .mc-lbl { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; display: flex; align-items: center; gap: 4px; }
+  .mc-lbl i { font-size: 13px; }
+  .mc-val { font-size: 24px; font-weight: 600; color: var(--text); line-height: 1; }
+  .mc-val.d { color: var(--danger); }
+  .mc-val.w { color: var(--warning); }
+  .mc-val.s { font-size: 13px; color: var(--success); padding-top: 4px; font-weight: 500; }
+  .mc-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+
+  /* channels */
+  .channels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
+  .ch { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+  .ch-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .ch-name { font-size: 11px; font-weight: 500; color: var(--text2); display: flex; align-items: center; gap: 4px; }
+  .ch-name i { font-size: 13px; }
+  .tog { width: 30px; height: 17px; border-radius: 99px; border: none; cursor: pointer; position: relative; transition: background .18s; flex-shrink: 0; }
+  .tog.on { background: var(--success); }
+  .tog.off { background: var(--border2); }
+  .tog::after { content: ''; position: absolute; width: 13px; height: 13px; border-radius: 50%; background: #fff; top: 2px; transition: left .18s; }
+  .tog.on::after { left: 15px; }
+  .tog.off::after { left: 2px; }
+  .ch-cnt { font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+  .ch-cnt.d { color: var(--danger); }
+  .ch-cnt.w { color: var(--warning); }
+  .ch-cnt.n { color: var(--text3); }
+  .ch-src { font-size: 9px; color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* panel */
+  .panel { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px 18px; margin-bottom: 10px; }
+  .panel-title { font-size: 11px; font-weight: 600; color: var(--text2); letter-spacing: .06em; text-transform: uppercase; display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .panel-title-left { display: flex; align-items: center; gap: 6px; }
+  .panel-title i { font-size: 14px; }
+  .pcount { font-size: 11px; color: var(--text3); font-weight: 400; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .new-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--danger); margin-left: 5px; vertical-align: middle; animation: pulse 1s infinite; }
+
+  /* filters */
+  .filters { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+  .f { font-size: 11px; padding: 4px 11px; border-radius: 99px; border: 1px solid var(--border2); background: transparent; color: var(--text2); cursor: pointer; font-family: var(--font); transition: all .15s; }
+  .f:hover { background: var(--bg2); }
+  .f.on { background: var(--text); color: var(--bg); border-color: transparent; }
+  .f.don { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+
+  /* posts */
+  .posts { display: flex; flex-direction: column; gap: 8px; max-height: 460px; overflow-y: auto; }
+  .posts::-webkit-scrollbar { width: 4px; }
+  .posts::-webkit-scrollbar-track { background: var(--bg2); border-radius: 99px; }
+  .posts::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+  .post { border-radius: var(--radius); border: 1px solid var(--border); padding: 11px 13px; border-left-width: 3px; background: var(--bg); }
+  .post.h { border-left-color: var(--danger); }
+  .post.m { border-left-color: var(--warning); }
+  .post.l { border-left-color: var(--border2); }
+  .post-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .badge { font-size: 10px; padding: 2px 8px; border-radius: 99px; font-weight: 600; white-space: nowrap; }
+  .b-dc { background: #dce9ff; color: #1a4fc4; }
+  .b-cl { background: #ffeedd; color: #b34200; }
+  .b-nv { background: #d4f5d4; color: #1a6e1a; }
+  .b-ig { background: #fce4f5; color: #9b1fa8; }
+  .b-bl { background: #e8f5e9; color: #1b5e20; }
+  .b-kb { background: #fff8dc; color: #7a5c00; }
+  .b-h { background: var(--danger-bg); color: var(--danger); }
+  .b-m { background: var(--warning-bg); color: var(--warning); }
+  .b-l { background: var(--bg2); color: var(--text3); }
+  .b-new { background: var(--danger-bg); color: var(--danger); animation: pulse 1.5s infinite; }
+
+  /* 날짜+시간 */
+  .post-meta { display: flex; align-items: center; gap: 5px; margin-left: auto; flex-shrink: 0; }
+  .meta-date { font-size: 11px; color: var(--text2); display: flex; align-items: center; gap: 3px; font-weight: 500; }
+  .meta-date i { font-size: 12px; color: var(--text3); }
+  .meta-sep { font-size: 11px; color: var(--border2); }
+  .meta-time { font-size: 11px; color: var(--text3); }
+
+  .post-title { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .post-body { font-size: 12px; color: var(--text2); line-height: 1.6; }
+  .post-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .tag { font-size: 10px; padding: 2px 8px; border-radius: 99px; background: var(--bg2); color: var(--text3); border: 1px solid var(--border); }
+  .tag.r { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+  .post-acts { display: flex; gap: 6px; margin-top: 8px; }
+  .act { font-size: 11px; padding: 4px 10px; border-radius: var(--radius); border: 1px solid var(--border2); background: transparent; color: var(--text2); cursor: pointer; display: flex; align-items: center; gap: 4px; font-family: var(--font); transition: background .15s; }
+  .act i { font-size: 12px; }
+  .act:hover { background: var(--bg2); }
+  .act.respond { background: var(--info-bg); color: var(--info); border-color: transparent; }
+  .act.respond:hover { opacity: .85; }
+  .empty { text-align: center; padding: 2.5rem; color: var(--text3); font-size: 13px; }
+
+  /* keywords */
+  .kw-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+  .kw { font-size: 12px; padding: 4px 12px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--border); color: var(--text2); }
+  .kw.hot { background: var(--danger-bg); color: var(--danger); border-color: transparent; font-weight: 500; }
+  .kw-n { font-size: 10px; font-weight: 600; margin-left: 3px; }
+
+  /* log */
+  .log { font-family: var(--mono); font-size: 11px; background: var(--bg2); border-radius: var(--radius); padding: 10px 12px; max-height: 130px; overflow-y: auto; }
+  .log::-webkit-scrollbar { width: 4px; }
+  .log::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+  .ll { display: flex; gap: 10px; padding: 2px 0; color: var(--text2); }
+  .lt { color: var(--text3); flex-shrink: 0; }
+  .lk { color: var(--success); } .lw { color: var(--warning); } .le { color: var(--danger); } .li { color: var(--info); }
+
+  /* notice */
+  .notice { margin-top: 10px; padding: 10px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); font-size: 11px; color: var(--text3); display: flex; gap: 8px; }
+  .notice i { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+  /* toast */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--text); color: var(--bg); font-size: 12px; padding: 10px 16px; border-radius: var(--radius); opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 9999; font-family: var(--font); }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 680px) {
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .channels { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 440px) {
+    .channels { grid-template-columns: repeat(2, 1fr); }
+    .hd { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- header -->
+  <div class="hd">
+    <div>
+      <div class="lbl">external channel monitor</div>
+      <div class="title">rornnii 로르니</div>
+      <div class="subtitle">외부 채널 실시간 부정 언급 감지</div>
+      <div class="live-row">
+        <div class="dot on" id="monDot"></div>
+        <span class="live-txt" id="monTxt">실시간 감지 중</span>
+      </div>
+    </div>
+    <div class="hd-right">
+      <button class="btn" id="togBtn" onclick="toggleMon()"><i class="ti ti-player-pause"></i><span id="togTxt">중지</span></button>
+      <button class="btn primary" id="forceBtn" onclick="forceScan()"><i class="ti ti-refresh"></i>강제 수집</button>
+    </div>
+  </div>
+
+  <!-- progress -->
+  <div class="prog"><div class="prog-fill" id="pf"></div></div>
+
+  <!-- metrics -->
+  <div class="metrics">
+    <div class="mc">
+      <div class="mc-lbl"><i class="ti ti-message-report"></i>수집 글</div>
+      <div class="mc-val d">7</div>
+      <div class="mc-sub">오늘 감지됨</div>
+    </div>
+    <div class="mc">
+      <div class="mc-lbl"><i class="ti ti-alert-triangle"></i>고위험</div>
+      <div class="mc-val d">2</div>
+      <div class="mc-sub">즉시 대응 필요</div>
+    </div>
+    <div class="mc">
+      <div class="mc-lbl"><i class="ti ti-exclamation-mark"></i>중위험</div>
+      <div class="mc-val w">3</div>
+      <div class="mc-sub">모니터링 중</div>
+    </div>
+    <div class="mc">
+      <div class="mc-lbl"><i class="ti ti-clock"></i>다음 수집</div>
+      <div class="mc-val s" id="mNext">4분 58초</div>
+      <div class="mc-sub" id="mLast">방금 전 수집</div>
+    </div>
+  </div>
+
+  <!-- channels -->
+  <div class="channels">
+    <div class="ch">
+      <div class="ch-top"><div class="ch-name"><i class="ti ti-writing"></i>디시</div><button class="tog on" onclick="togCh(this)"></button></div>
+      <div class="ch-cnt d">3</div><div class="ch-src">dcinside.com</div>
+    </div>
+    <div class="ch">
+      <div class="ch-top"><div class="ch-name"><i class="ti ti-users"></i>클리앙</div><button class="tog on" onclick="togCh(this)"></button></div>
+      <div class="ch-cnt w">1</div><div class="ch-src">clien.net</div>
+    </div>
+    <div class="ch">
+      <div class="ch-top"><div class="ch-name"><i class="ti ti-brand-naver"></i>네이버</div><button class="tog on" onclick="togCh(this)"></button></div>
+      <div class="ch-cnt w">2</div><div class="ch-src">cafe.naver.com</div>
+    </div>
+    <div class="ch">
+      <div class="ch-top"><div class="ch-name"><i class="ti ti-brand-instagram"></i>인스타</div><button class="tog on" onclick="togCh(this)"></button></div>
+      <div class="ch-cnt n">0</div><div class="ch-src">@rornnii 멘션</div>
+    </div>
+    <div class="ch">
+      <div class="ch-top"><div class="ch-name"><i class="ti ti-eye-off"></i>블라인드</div><button class="tog on" onclick="togCh(this)"></button></div>
+      <div class="ch-cnt n">1</div><div class="ch-src">blindapp.co.kr</div>
+    </div>
+    <div class="ch">
+      <div class="ch-top"><div class="ch-name"><i class="ti ti-message-circle"></i>카카오</div><button class="tog off" onclick="togCh(this)"></button></div>
+      <div class="ch-cnt n">—</div><div class="ch-src">오픈채팅</div>
+    </div>
+  </div>
+
+  <!-- post panel -->
+  <div class="panel">
+    <div class="panel-title">
+      <div class="panel-title-left"><i class="ti ti-list-search"></i>수집된 외부 언급<span class="new-dot"></span></div>
+      <span class="pcount" id="pcount">총 7건</span>
+    </div>
+    <div class="filters">
+      <button class="f on" onclick="filt('all',this)">전체</button>
+      <button class="f don" onclick="filt('h',this)">고위험</button>
+      <button class="f" onclick="filt('m',this)">중위험</button>
+      <button class="f" onclick="filt('l',this)">저위험</button>
+      <button class="f" onclick="filt('dc',this)">디시</button>
+      <button class="f" onclick="filt('cl',this)">클리앙</button>
+      <button class="f" onclick="filt('nv',this)">네이버</button>
+      <button class="f" onclick="filt('bl',this)">블라인드</button>
+    </div>
+    <div class="posts" id="postList"></div>
+  </div>
+
+  <!-- keyword panel -->
+  <div class="panel">
+    <div class="panel-title"><div class="panel-title-left"><i class="ti ti-tag"></i>감지 키워드 현황</div></div>
+    <div class="kw-wrap" id="kwWrap"></div>
+  </div>
+
+  <!-- log panel -->
+  <div class="panel">
+    <div class="panel-title"><div class="panel-title-left"><i class="ti ti-terminal"></i>수집 로그</div></div>
+    <div class="log" id="logEl">
+      <div class="ll"><span class="lt">15:52:01</span><span class="le">[HIGH]</span><span>디시인사이드 — "로르니 환불 거부" 고위험 감지</span></div>
+      <div class="ll"><span class="lt">15:51:58</span><span class="lk">[OK]</span><span>수집 완료 — 5채널, 7건 처리</span></div>
+      <div class="ll"><span class="lt">15:46:00</span><span class="lw">[MID]</span><span>네이버카페 — "로르니 배송 너무 늦어" 중위험</span></div>
+      <div class="ll"><span class="lt">15:41:00</span><span class="lk">[OK]</span><span>수집 완료 — 이상 없음</span></div>
+      <div class="ll"><span class="lt">12:00:00</span><span class="li">[INFO]</span><span>외부 채널 모니터 시작 — 6개 채널 등록</span></div>
+    </div>
+  </div>
+
+  <div class="notice">
+    <i class="ti ti-info-circle"></i>
+    <span>공개된 게시글을 키워드 기반으로 수집합니다. 실제 운영 시 각 사이트 이용약관을 준수하고 수집 주기는 5분 이상으로 설정하세요. 실시간 연동은 서버사이드 크롤러가 필요합니다.</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DATA = [
+  {id:1,ch:'dc',chl:'디시인사이드',lv:'h',date:'2025-05-12',time:'15:51',ttl:'로르니 환불 거부 당한 사람?',body:'주문 취소 요청했는데 1:1 맞춤이라 환불 안된다고 하네요. 약관 어디에도 이런 말 없던 것 같은데... 소비자원 신고 생각 중입니다.',tags:['환불거부','소비자원','약관위반'],isNew:true},
+  {id:2,ch:'dc',chl:'디시인사이드',lv:'h',date:'2025-05-12',time:'14:30',ttl:'로르니 품질 개판 아닌가요',body:'50만원짜리 주문했는데 박음질 엉망이고 색상도 사진이랑 완전 다릅니다. 고객센터도 Q&A밖에 없고 전화 연결도 안 되고.',tags:['품질불량','허위광고','고객센터'],isNew:false},
+  {id:3,ch:'nv',chl:'네이버카페',lv:'m',date:'2025-05-12',time:'15:46',ttl:'로르니 배송 기다리다 지쳐요',body:'주문한지 3주 됐는데 아무 연락이 없어요. 맞춤 제작이라 그런건지 원래 이렇게 오래 걸리나요? 다른 분들은 어떠세요?',tags:['배송지연'],isNew:true},
+  {id:4,ch:'nv',chl:'네이버카페',lv:'m',date:'2025-05-10',time:'13:10',ttl:'로르니 가격 올랐나요?',body:'지난달이랑 비교하면 같은 모델인데 가격이 올라있어요. 공지 없이 올리는 건지 확인해보신 분 계신가요?',tags:['가격인상','공지없음'],isNew:false},
+  {id:5,ch:'cl',chl:'클리앙',lv:'m',date:'2025-05-09',time:'12:55',ttl:'[소비자고발] 로르니 CS 경험기',body:'Q&A 남긴지 5일째 답변 없습니다. 평일 13~16시에만 연락된다는데 그 시간에도 응답 없어요.',tags:['CS불통','무응답'],isNew:false},
+  {id:6,ch:'bl',chl:'블라인드',lv:'l',date:'2025-05-08',time:'11:20',ttl:'로르니 신어본 사람?',body:'광고는 많이 보이는데 실제 착용감이나 품질은 어떤가요? 가격대가 있어서 고민중입니다.',tags:['후기문의'],isNew:false},
+  {id:7,ch:'dc',chl:'디시인사이드',lv:'l',date:'2025-05-07',time:'10:05',ttl:'로르니 vs 다른 브랜드 비교',body:'로르니랑 비슷한 가격대 국내 슈즈 브랜드 추천 받을게요. 로르니 질이 좀 아쉬워서요.',tags:['비교'],isNew:false},
+];
+
+const KWS = [
+  {w:'환불거부',c:1,hot:true},{w:'품질불량',c:1,hot:true},{w:'배송지연',c:2,hot:true},
+  {w:'고객센터',c:2,hot:false},{w:'가격인상',c:1,hot:false},{w:'허위광고',c:1,hot:true},
+  {w:'CS불통',c:1,hot:false},{w:'소비자원',c:1,hot:false},{w:'약관위반',c:1,hot:false},
+  {w:'후기문의',c:1,hot:false},{w:'비교',c:1,hot:false},
+];
+
+let running = true, cur = 'all', secs = 298;
+
+function formatDate(d) {
+  const today = '2025-05-12', yesterday = '2025-05-11';
+  if (d === today) return '오늘';
+  if (d === yesterday) return '어제';
+  const parts = d.split('-');
+  return parts[1] + '월 ' + parts[2] + '일';
+}
+
+function render(f) {
+  const list = document.getElementById('postList');
+  const d = DATA.filter(p => f === 'all' || f === p.lv || f === p.ch);
+  document.getElementById('pcount').textContent = '총 ' + d.length + '건';
+  if (!d.length) { list.innerHTML = '<div class="empty">해당 조건의 게시글이 없습니다</div>'; return; }
+  const lvMap = {h:'고위험', m:'중위험', l:'저위험'};
+  list.innerHTML = d.map(p => `
+    <div class="post ${p.lv}" id="post-${p.id}">
+      <div class="post-top">
+        <span class="badge b-${p.ch}">${p.chl}</span>
+        <span class="badge b-${p.lv}">${lvMap[p.lv]}</span>
+        ${p.isNew ? '<span class="badge b-new">NEW</span>' : ''}
+        <div class="post-meta">
+          <span class="meta-date"><i class="ti ti-calendar"></i>${formatDate(p.date)}</span>
+          <span class="meta-sep">·</span>
+          <span class="meta-time">${p.time}</span>
+        </div>
+      </div>
+      <div class="post-title">${p.ttl}</div>
+      <div class="post-body">${p.body}</div>
+      <div class="post-tags">${p.tags.map(t => '<span class="tag' + (p.lv === 'h' ? ' r' : '') + '">#' + t + '</span>').join('')}</div>
+      <div class="post-acts">
+        <button class="act" onclick="markRead(${p.id})"><i class="ti ti-check"></i>확인 완료</button>
+        <button class="act" onclick="copyIt(${p.id})"><i class="ti ti-copy"></i>복사</button>
+      </div>
+    </div>`).join('');
+}
+
+function renderKw() {
+  document.getElementById('kwWrap').innerHTML = KWS.map(k =>
+    `<span class="kw${k.hot ? ' hot' : ''}">${k.w}<span class="kw-n">(${k.c})</span></span>`
+  ).join('');
+}
+
+function filt(f, btn) {
+  cur = f;
+  document.querySelectorAll('.f').forEach(b => { b.classList.remove('on', 'don'); });
+  if (f === 'h') btn.classList.add('don'); else btn.classList.add('on');
+  render(f);
+}
+
+function togCh(btn) { btn.classList.toggle('on'); btn.classList.toggle('off'); }
+
+function toggleMon() {
+  running = !running;
+  const dot = document.getElementById('monDot');
+  const txt = document.getElementById('monTxt');
+  const tb = document.getElementById('togBtn');
+  if (running) {
+    dot.classList.add('on'); txt.textContent = '실시간 감지 중'; txt.className = 'live-txt';
+    tb.innerHTML = '<i class="ti ti-player-pause"></i><span>중지</span>';
+  } else {
+    dot.classList.remove('on'); txt.textContent = '감지 중지됨'; txt.className = 'live-txt off';
+    tb.innerHTML = '<i class="ti ti-player-play"></i><span>시작</span>';
+  }
+}
+
+function forceScan() {
+  const pf = document.getElementById('pf');
+  const fb = document.getElementById('forceBtn');
+  fb.disabled = true;
+  let p = 0;
+  const iv = setInterval(() => {
+    p += Math.random() * 22;
+    if (p >= 100) {
+      p = 100; clearInterval(iv);
+      setTimeout(() => {
+        pf.style.width = '0'; fb.disabled = false;
+        addLog('강제 수집 완료 — 6채널 스캔, 신규 없음', 'ok');
+        document.getElementById('mLast').textContent = '방금 전 수집';
+        secs = 298;
+        showToast('수집 완료 — 신규 글 없음');
+      }, 350);
+    }
+    pf.style.width = p + '%';
+  }, 140);
+}
+
+function markRead(id) {
+  const p = DATA.find(x => x.id === id);
+  if (p) { p.isNew = false; render(cur); showToast('확인 완료 처리됨'); }
+}
+
+function copyIt(id) {
+  const p = DATA.find(x => x.id === id);
+  if (p) {
+    const txt = '[' + p.chl + '] ' + p.date + ' ' + p.time + '\n' + p.ttl + '\n' + p.body;
+    navigator.clipboard.writeText(txt).then(() => showToast('클립보드에 복사됐습니다'));
+  }
+}
+
+function addLog(msg, type) {
+  const el = document.getElementById('logEl');
+  const now = new Date();
+  const ts = now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
+  const cls = {ok:'lk', warn:'lw', err:'le', info:'li'}[type] || 'li';
+  const lbl = {ok:'[OK]', warn:'[MID]', err:'[HIGH]', info:'[INFO]'}[type] || '[INFO]';
+  const d = document.createElement('div'); d.className = 'll';
+  d.innerHTML = `<span class="lt">${ts}</span><span class="${cls}">${lbl}</span><span>${msg}</span>`;
+  el.prepend(d);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+const mNext = document.getElementById('mNext');
+setInterval(() => {
+  if (!running) return;
+  if (secs > 0) {
+    secs--;
+    const m = Math.floor(secs / 60), s = secs % 60;
+    mNext.textContent = m + '분 ' + (s < 10 ? '0' + s : s) + '초';
+  } else {
+    secs = 298;
+    addLog('자동 수집 완료 — 6채널 스캔', 'ok');
+    document.getElementById('mLast').textContent = '방금 전 수집';
+  }
+}, 1000);
+
+render('all');
+renderKw();
+</script>
+</body>
+</html>
